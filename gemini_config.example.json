@@ -1,0 +1,8 @@
+{
+  "enabled": true,
+  "apiKey": "ВСТАВ_СВІЙ_КЛЮЧ_З_AI_STUDIO",
+  "model": "gemini-2.5-flash",
+  "minConfidence": 0.7,
+  "timeoutSeconds": 30,
+  "requireAi": false
+}

@@ -1,0 +1,19 @@
+# збірка
+build/
+.qtcreator/
+CMakeLists.txt.user*
+
+# секрети та особисті дані
+gemini_config.json
+photos/
+chorequest_save.json
+chorequest_save.json.corrupt
+profile.json
+avatars/
+build-release/
+build-android/
+android-build/
+*.apk
+*.aab
+*.keystore
+dist/

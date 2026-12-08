@@ -1,0 +1,747 @@
+diff -ruN orig/.gitignore new/.gitignore
+--- orig/.gitignore	2026-10-25 22:05:26.000000000 +0000
++++ new/.gitignore	2026-11-22 14:41:42.382111663 +0000
+@@ -11,4 +11,9 @@
+ profile.json
+ avatars/
+ build-release/
++build-android/
++android-build/
++*.apk
++*.aab
++*.keystore
+ dist/
+diff -ruN orig/CMakeLists.txt new/CMakeLists.txt
+--- orig/CMakeLists.txt	2026-10-25 22:05:26.000000000 +0000
++++ new/CMakeLists.txt	2026-11-22 14:41:42.382005316 +0000
+@@ -1,4 +1,4 @@
+-cmake_minimum_required(VERSION 3.16)
++cmake_minimum_required(VERSION 3.21)
+ project(ChoreQuestGUI LANGUAGES CXX)
+ 
+ set(CMAKE_CXX_STANDARD 17)
+@@ -8,7 +8,7 @@
+ 
+ find_package(Qt6 REQUIRED COMPONENTS Widgets Network)
+ 
+-add_executable(chorequest_gui
++qt_add_executable(chorequest_gui
+     main.cpp
+     gui/resources.qrc
+     gui/AppSession.cpp
+@@ -36,6 +36,7 @@
+     gui/Translations.cpp
+     gui/CustomQuestDialog.cpp
+     gui/GeminiXpEstimator.cpp
++    gui/FileImport.cpp
+     src/Player.cpp
+     src/Quest.cpp
+     src/QuestManager.cpp
+@@ -50,7 +51,10 @@
+     src/Milestones.cpp
+ )
+ 
+-set_target_properties(chorequest_gui PROPERTIES OUTPUT_NAME ChoreQuest)
++# На Android Qt сам називає бібліотеку lib<target>_<abi>.so — власний OUTPUT_NAME їй шкодить.
++if(NOT ANDROID)
++    set_target_properties(chorequest_gui PROPERTIES OUTPUT_NAME ChoreQuest)
++endif()
+ 
+ target_include_directories(chorequest_gui PRIVATE include gui)
+ target_link_libraries(chorequest_gui PRIVATE Qt6::Widgets Qt6::Network)
+@@ -70,6 +74,34 @@
+     set_target_properties(chorequest_gui PROPERTIES WIN32_EXECUTABLE TRUE)
+ endif()
+ 
++# ---------------------------------------------------------------- Android
++if(ANDROID)
++    set(CHOREQUEST_ANDROID_PACKAGE "com.chorequest.app" CACHE STRING "Android package name (applicationId)")
++    set(CHOREQUEST_VERSION_NAME "1.1.2" CACHE STRING "Android versionName")
++    set(CHOREQUEST_VERSION_CODE 1 CACHE STRING "Android versionCode (збільшуй при кожному релізі)")
++
++    set_target_properties(chorequest_gui PROPERTIES
++        QT_ANDROID_PACKAGE_NAME        "${CHOREQUEST_ANDROID_PACKAGE}"
++        QT_ANDROID_VERSION_NAME        "${CHOREQUEST_VERSION_NAME}"
++        QT_ANDROID_VERSION_CODE        "${CHOREQUEST_VERSION_CODE}"
++        # Наш AndroidManifest.xml (INTERNET, портретна орієнтація) накладається на шаблон Qt.
++        QT_ANDROID_PACKAGE_SOURCE_DIR  "${CMAKE_CURRENT_SOURCE_DIR}/android"
++    )
++
++    # HTTPS для Gemini: Qt на Android потребує OpenSSL .so. Необов'язково (без ключа Gemini
++    # не викликається). Щоб увімкнути: клонуй github.com/KDAB/android_openssl і передай
++    # -DANDROID_OPENSSL_DIR=<шлях до клону>.
++    set(ANDROID_OPENSSL_DIR "" CACHE PATH "Каталог із KDAB/android_openssl")
++    if(ANDROID_OPENSSL_DIR AND EXISTS "${ANDROID_OPENSSL_DIR}/ssl_3/${CMAKE_ANDROID_ARCH_ABI}/libssl_3.so")
++        set_property(TARGET chorequest_gui APPEND PROPERTY QT_ANDROID_EXTRA_LIBS
++            "${ANDROID_OPENSSL_DIR}/ssl_3/${CMAKE_ANDROID_ARCH_ABI}/libcrypto_3.so"
++            "${ANDROID_OPENSSL_DIR}/ssl_3/${CMAKE_ANDROID_ARCH_ABI}/libssl_3.so")
++        message(STATUS "ChoreQuest: OpenSSL for Android added (${CMAKE_ANDROID_ARCH_ABI})")
++    else()
++        message(STATUS "ChoreQuest: ANDROID_OPENSSL_DIR not set - Gemini (HTTPS) will not work on Android")
++    endif()
++endif()
++
+ if(MSVC)
+     target_compile_options(chorequest_gui PRIVATE /utf-8 /W4)
+ else()
+diff -ruN orig/android/AndroidManifest.xml new/android/AndroidManifest.xml
+--- orig/android/AndroidManifest.xml	1970-01-01 00:00:00.000000000 +0000
++++ new/android/AndroidManifest.xml	2026-11-22 14:41:42.382204511 +0000
+@@ -0,0 +1,50 @@
++<?xml version="1.0"?>
++<!-- Перевір, що збігається з шаблоном твоєї версії Qt: Qt Creator -> Projects -> Build Android APK
++     -> "Create Templates". Лишаються наші зміни: package, INTERNET, label, portrait. -->
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++    package="com.chorequest.app"
++    android:installLocation="auto"
++    android:versionCode="-- %%INSERT_VERSION_CODE%% --"
++    android:versionName="-- %%INSERT_VERSION_NAME%% --">
++
++    <!-- %%INSERT_PERMISSIONS -->
++    <!-- %%INSERT_FEATURES -->
++
++    <!-- Gemini (HTTPS). Дозволів на сховище НЕ треба: дані лежать у приватній теці застосунку,
++         фото обираються системним вибирачем (content:// URI). -->
++    <uses-permission android:name="android.permission.INTERNET"/>
++
++    <supports-screens
++        android:anyDensity="true"
++        android:largeScreens="true"
++        android:normalScreens="true"
++        android:smallScreens="true"
++        android:xlargeScreens="true"/>
++
++    <application
++        android:name="org.qtproject.qt.android.bindings.QtApplication"
++        android:extractNativeLibs="true"
++        android:hardwareAccelerated="true"
++        android:label="ChoreQuest"
++        android:allowBackup="true"
++        android:fullBackupOnly="false">
++
++        <activity
++            android:name="org.qtproject.qt.android.bindings.QtActivity"
++            android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density"
++            android:label="ChoreQuest"
++            android:launchMode="singleTop"
++            android:screenOrientation="portrait"
++            android:exported="true">
++
++            <intent-filter>
++                <action android:name="android.intent.action.MAIN"/>
++                <category android:name="android.intent.category.LAUNCHER"/>
++            </intent-filter>
++
++            <meta-data android:name="android.app.lib_name" android:value="-- %%INSERT_APP_LIB_NAME%% --"/>
++            <meta-data android:name="android.app.arguments" android:value="-- %%INSERT_APP_ARGUMENTS%% --"/>
++            <meta-data android:name="android.app.extract_android_style" android:value="minimal"/>
++        </activity>
++    </application>
++</manifest>
+diff -ruN orig/gui/AppSession.cpp new/gui/AppSession.cpp
+--- orig/gui/AppSession.cpp	2026-10-25 22:05:27.000000000 +0000
++++ new/gui/AppSession.cpp	2026-11-22 14:41:11.611134130 +0000
+@@ -1,6 +1,7 @@
+ #include "AppSession.h"
+ #include "Localization.h"
+ #include "AvatarWidget.h"
++#include "FileImport.h"
+ #include "GeminiXpEstimator.h"
+ #include "Milestones.h"
+ #include "RoomUtils.h"
+@@ -17,10 +18,25 @@
+ #include <QMetaType>
+ #include <memory>
+ #include <QRegularExpression>
++#include <QStandardPaths>
++
++namespace {
++
++// Базова тека даних + photos/ і avatars/. Безпечно викликати повторно.
++void ensureDataLayout(const QString& baseDir)
++{
++    QDir().mkpath(baseDir);
++    QDir base(baseDir);
++    base.mkpath(QStringLiteral("photos"));
++    base.mkpath(QStringLiteral("avatars"));
++}
++
++} // namespace
+ 
+ AppSession::AppSession(QObject *parent)
+     : QObject(parent), save_(resolveSavePath())
+ {
++    ensureDataLayout(QFileInfo(QString::fromStdString(save_.path())).absolutePath());
+     loaded_ = save_.load(player_, quests_, streak_, stats_, economy_);
+     GeminiConfig::writeTemplateIfMissing(aiConfigPath()); // щоб було що відкрити й заповнити
+     refreshAiConfig();
+@@ -322,15 +338,10 @@
+ 
+ QString AppSession::storePhoto(const QString& source, const std::string& questId, QString& error) const
+ {
+-    const QFileInfo src(source);
+-    if (source.isEmpty() || !src.exists() || !src.isFile()) {
++    if (source.isEmpty()) {
+         error = Loc::tr("err.fileNotFound");
+         return {};
+     }
+-    if (src.size() > PhotoVerificationService::kMaxImageBytes) {
+-        error = Loc::tr("err.photoTooBig");
+-        return {};
+-    }
+ 
+     const QString dirPath = photosDir();
+     if (!QDir().mkpath(dirPath)) {
+@@ -338,20 +349,13 @@
+         return {};
+     }
+ 
+-    // Копіюємо через Qt: він коректно працює з кириличними шляхами на Windows.
+     QString safeId = QString::fromStdString(questId);
+     safeId.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9_-]")), QStringLiteral("_"));
+     const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss"));
+-    const QString dest = QDir(dirPath).filePath(
+-        QStringLiteral("%1_%2.%3").arg(safeId, stamp, src.suffix().toLower()));
+ 
+-    if (QFile::exists(dest))
+-        QFile::remove(dest);
+-    if (!QFile::copy(src.absoluteFilePath(), dest)) {
+-        error = Loc::tr("err.photoCopy");
+-        return {};
+-    }
+-    return dest;
++    // source — звичайний шлях або content:// URI (Android). Читаємо через QFile, формат
++    // визначаємо за вмістом, надто великі фото стискаємо. Результат — завжди локальний файл у photos/.
++    return FileImport::importImage(source, dirPath, QStringLiteral("%1_%2").arg(safeId, stamp), &error);
+ }
+ 
+ QuestCompletion AppSession::completeQuest(const std::string& id, const QString& photoPath)
+@@ -458,6 +462,17 @@
+ 
+ std::string AppSession::resolveSavePath()
+ {
++#ifdef Q_OS_ANDROID
++    // Android: тека з бібліотеками (applicationDirPath) лише для читання. Усі дані живуть у
++    // приватній внутрішній теці застосунку (/data/user/0/<package>/files): дозволи не потрібні,
++    // файли видаляються разом із застосунком. Тут же лежать photos/, avatars/, profile.json,
++    // gemini_config.json — вони будуються від теки файлу збереження.
++    QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
++    if (base.isEmpty())
++        base = QDir::homePath();
++    ensureDataLayout(base); // збереження створюється вже в конструкторі SaveManager/persist()
++    return QDir(base).filePath(QStringLiteral("chorequest_save.json")).toStdString();
++#else
+     const QString exeDir = QCoreApplication::applicationDirPath();
+ 
+     // Портативна збірка (dist\ChoreQuest): поруч з exe лежить portable.txt —
+@@ -476,4 +491,5 @@
+             break;
+     }
+     return QDir(exeDir).filePath(QStringLiteral("chorequest_save.json")).toStdString();
++#endif
+ }
+diff -ruN orig/gui/AvatarWidget.cpp new/gui/AvatarWidget.cpp
+--- orig/gui/AvatarWidget.cpp	2026-10-25 22:05:27.000000000 +0000
++++ new/gui/AvatarWidget.cpp	2026-11-22 14:41:11.611782026 +0000
+@@ -1,9 +1,11 @@
+ #include "AvatarWidget.h"
++#include "FileImport.h"
+ #include "Localization.h"
+ 
+ #include "ThemeManager.h"
+ 
+ #include <QBrush>
++#include <QBuffer>
+ #include <QColor>
+ #include <QConicalGradient>
+ #include <QDir>
+@@ -20,7 +22,19 @@
+ 
+ QImage fromFile(const QString& path, QString *error)
+ {
+-    QImageReader reader(path);
++    // Байти читаємо самі: так працюють і звичайні шляхи, і content:// URI на Android.
++    QString readError;
++    const QByteArray bytes = FileImport::readAll(path, FileImport::kMaxReadBytes, &readError);
++    if (bytes.isEmpty()) {
++        if (error)
++            *error = Loc::tr("avatar.openError").arg(readError);
++        return {};
++    }
++    QBuffer buffer;
++    buffer.setData(bytes);
++    buffer.open(QIODevice::ReadOnly);
++
++    QImageReader reader(&buffer);
+     reader.setAutoTransform(true);
+ 
+     // Для великих фото декодуємо одразу в зменшений розмір (коротша сторона ≈ kSize).
+diff -ruN orig/gui/Celebration.cpp new/gui/Celebration.cpp
+--- orig/gui/Celebration.cpp	2026-10-25 22:05:27.000000000 +0000
++++ new/gui/Celebration.cpp	2026-11-22 14:41:42.380450092 +0000
+@@ -1,6 +1,7 @@
+ #include "Celebration.h"
+ #include "FlameWidget.h"
+ #include "Localization.h"
++#include "PlatformUi.h"
+ #include "SoundManager.h"
+ #include "ThemeManager.h"
+ 
+@@ -156,7 +157,7 @@
+     setWindowFlag(Qt::FramelessWindowHint, true);
+     setAttribute(Qt::WA_TranslucentBackground, true);
+     setModal(true);
+-    setFixedWidth(400);
++    PlatformUi::applyFixedWidth(this, 400);
+ 
+     auto *outer = new QVBoxLayout(this);
+     outer->setContentsMargins(0, 0, 0, 0);
+diff -ruN orig/gui/CustomQuestDialog.cpp new/gui/CustomQuestDialog.cpp
+--- orig/gui/CustomQuestDialog.cpp	2026-10-25 22:05:27.000000000 +0000
++++ new/gui/CustomQuestDialog.cpp	2026-11-22 14:41:42.380722033 +0000
+@@ -2,6 +2,7 @@
+ #include "AppSession.h"
+ #include "Celebration.h"
+ #include "Localization.h"
++#include "PlatformUi.h"
+ #include "RoomUtils.h"
+ 
+ #include <QComboBox>
+@@ -20,7 +21,7 @@
+     setObjectName(QStringLiteral("profileDialog"));
+     setWindowTitle(Loc::tr("cq.title"));
+     setModal(true);
+-    setFixedWidth(400);
++    PlatformUi::applyFixedWidth(this, 400);
+ 
+     auto *root = new QVBoxLayout(this);
+     root->setContentsMargins(24, 22, 24, 20);
+diff -ruN orig/gui/FileImport.cpp new/gui/FileImport.cpp
+--- orig/gui/FileImport.cpp	1970-01-01 00:00:00.000000000 +0000
++++ new/gui/FileImport.cpp	2026-11-22 14:41:11.608748408 +0000
+@@ -0,0 +1,137 @@
++#include "FileImport.h"
++#include "Localization.h"
++#include "PhotoVerificationService.h"
++
++#include <QBuffer>
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
++#include <QImage>
++#include <QImageReader>
++#include <QRegularExpression>
++#include <QSize>
++
++#include <cstring>
++
++namespace {
++
++constexpr int kRecompressMaxSide = 2560;
++constexpr int kJpegQuality = 85;
++
++void setError(QString *error, const QString& text)
++{
++    if (error)
++        *error = text;
++}
++
++// Надто велике фото -> JPEG з довшою стороною до kRecompressMaxSide. Порожній результат — збій.
++QByteArray recompressToJpeg(const QByteArray& data)
++{
++    QBuffer in;
++    in.setData(data);
++    if (!in.open(QIODevice::ReadOnly))
++        return {};
++
++    QImageReader reader(&in);
++    reader.setAutoTransform(true); // поворот із EXIF «запікається» в піксели
++    QSize size = reader.size();
++    if (size.isValid() && qMax(size.width(), size.height()) > kRecompressMaxSide) {
++        size.scale(kRecompressMaxSide, kRecompressMaxSide, Qt::KeepAspectRatio);
++        reader.setScaledSize(size);
++    }
++    const QImage image = reader.read();
++    if (image.isNull())
++        return {};
++
++    QByteArray out;
++    QBuffer outBuffer(&out);
++    if (!outBuffer.open(QIODevice::WriteOnly))
++        return {};
++    if (!image.save(&outBuffer, "JPG", kJpegQuality))
++        return {};
++    return out;
++}
++
++// Розширення з імені — лише запасний варіант для не-JPEG/PNG (його відхилить PhotoVerificationService).
++QString guessSuffix(const QString& source)
++{
++    QString suffix = QFileInfo(source).suffix().toLower();
++    suffix.remove(QRegularExpression(QStringLiteral("[^a-z0-9]")));
++    return (suffix.isEmpty() || suffix.size() > 5) ? QStringLiteral("bin") : suffix;
++}
++
++} // namespace
++
++bool FileImport::isContentUri(const QString& pathOrUri)
++{
++    return pathOrUri.startsWith(QLatin1String("content:"), Qt::CaseInsensitive);
++}
++
++QByteArray FileImport::readAll(const QString& pathOrUri, qint64 maxBytes, QString *error)
++{
++    // QFile на Android розуміє content:// (через ContentResolver), std::ifstream — ні.
++    QFile in(pathOrUri);
++    if (pathOrUri.isEmpty() || !in.open(QIODevice::ReadOnly)) {
++        setError(error, Loc::tr("err.fileNotFound"));
++        return {};
++    }
++
++    // size() у деяких провайдерів content:// недостовірний — читаємо шматками до кінця.
++    QByteArray data;
++    for (;;) {
++        const QByteArray chunk = in.read(1 << 20);
++        if (chunk.isEmpty())
++            break;
++        data += chunk;
++        if (data.size() > maxBytes) {
++            setError(error, Loc::tr("err.photoTooBig"));
++            return {};
++        }
++    }
++    if (data.isEmpty())
++        setError(error, Loc::tr("err.fileNotFound"));
++    return data;
++}
++
++QString FileImport::detectImageSuffix(const QByteArray& data)
++{
++    static const char kPng[8] = {char(0x89), 'P', 'N', 'G', '\r', '\n', char(0x1A), '\n'};
++    if (data.size() >= 3 && static_cast<unsigned char>(data[0]) == 0xFF
++        && static_cast<unsigned char>(data[1]) == 0xD8 && static_cast<unsigned char>(data[2]) == 0xFF)
++        return QStringLiteral("jpg");
++    if (data.size() >= 8 && std::memcmp(data.constData(), kPng, 8) == 0)
++        return QStringLiteral("png");
++    return {};
++}
++
++QString FileImport::importImage(const QString& source, const QString& destDir,
++                                const QString& baseName, QString *error)
++{
++    QByteArray data = readAll(source, kMaxReadBytes, error);
++    if (data.isEmpty())
++        return {};
++
++    QString suffix = detectImageSuffix(data);
++    if (data.size() > PhotoVerificationService::kMaxImageBytes) {
++        data = suffix.isEmpty() ? QByteArray() : recompressToJpeg(data);
++        if (data.isEmpty() || data.size() > PhotoVerificationService::kMaxImageBytes) {
++            setError(error, Loc::tr("err.photoTooBig"));
++            return {};
++        }
++        suffix = QStringLiteral("jpg");
++    }
++    if (suffix.isEmpty())
++        suffix = guessSuffix(source);
++
++    const QString dest = QDir(destDir).filePath(baseName + QLatin1Char('.') + suffix);
++    QFile::remove(dest);
++    QFile out(dest);
++    if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate) || out.write(data) != data.size()) {
++        out.close();
++        QFile::remove(dest);
++        setError(error, Loc::tr("err.photoCopy"));
++        return {};
++    }
++    out.close();
++    return dest;
++}
+diff -ruN orig/gui/FileImport.h new/gui/FileImport.h
+--- orig/gui/FileImport.h	1970-01-01 00:00:00.000000000 +0000
++++ new/gui/FileImport.h	2026-11-22 14:41:11.608613646 +0000
+@@ -0,0 +1,28 @@
++#pragma once
++
++#include <QByteArray>
++#include <QString>
++
++// Читання фото й аватарів і зі звичайних шляхів, і з content:// URI (Android Storage Access
++// Framework). std::ifstream та std::filesystem content:// не відкривають — лише QFile.
++namespace FileImport {
++
++// Верхня межа читання. Фото більше за PhotoVerificationService::kMaxImageBytes стискаються
++// до JPEG під час імпорту (камери телефонів дають 20-40 МБ).
++constexpr qint64 kMaxReadBytes = 64LL * 1024 * 1024;
++
++bool isContentUri(const QString& pathOrUri);
++
++// Читає весь файл або URI. Порожній результат — помилка (текст — в error, якщо він не nullptr).
++QByteArray readAll(const QString& pathOrUri, qint64 maxBytes, QString *error = nullptr);
++
++// "jpg" / "png" за сигнатурою файлу або порожній рядок.
++QString detectImageSuffix(const QByteArray& data);
++
++// Копіює фото (шлях або content:// URI) у destDir/baseName.<jpg|png>. Формат визначається за
++// вмістом, а не за іменем (в URI розширення зазвичай немає). Повертає локальний шлях
++// або порожній рядок (тоді error заповнено).
++QString importImage(const QString& source, const QString& destDir, const QString& baseName,
++                    QString *error = nullptr);
++
++} // namespace FileImport
+diff -ruN orig/gui/MainWindow.cpp new/gui/MainWindow.cpp
+--- orig/gui/MainWindow.cpp	2026-10-25 22:05:27.000000000 +0000
++++ new/gui/MainWindow.cpp	2026-11-22 14:41:11.613830383 +0000
+@@ -4,6 +4,7 @@
+ #include "HomePage.h"
+ #include "Localization.h"
+ #include "Milestones.h"
++#include "PlatformUi.h"
+ #include "ProfilePage.h"
+ #include "QuestsPage.h"
+ #include "RoomQuestsPage.h"
+@@ -21,7 +22,7 @@
+ {
+     setObjectName(QStringLiteral("appRoot"));
+     setWindowTitle(QStringLiteral("ChoreQuest"));
+-    setFixedSize(430, 860);
++    PlatformUi::applyFixedSize(this, 430, 860);
+ 
+     rootLayout_ = new QVBoxLayout(this);
+     rootLayout_->setContentsMargins(0, 0, 0, 0);
+diff -ruN orig/gui/PhotoDialog.cpp new/gui/PhotoDialog.cpp
+--- orig/gui/PhotoDialog.cpp	2026-10-25 22:05:27.000000000 +0000
++++ new/gui/PhotoDialog.cpp	2026-11-22 14:41:11.612684160 +0000
+@@ -1,7 +1,10 @@
+ #include "PhotoDialog.h"
+ #include "Localization.h"
+ #include "AppSession.h"
++#include "FileImport.h"
++#include "PlatformUi.h"
+ 
++#include <QBuffer>
+ #include <QCoreApplication>
+ #include <QFileDialog>
+ #include <QFileInfo>
+@@ -32,7 +35,7 @@
+     setObjectName(QStringLiteral("photoDialog"));
+     setWindowTitle(Loc::tr("photo.title"));
+     setModal(true);
+-    setFixedWidth(380);
++    PlatformUi::applyFixedWidth(this, 380);
+ 
+     auto quest = session_->quests().findById(questId_);
+     const QString title = quest ? QString::fromStdString(quest->title()) : QString();
+@@ -98,17 +101,34 @@
+     if (path.isEmpty())
+         return;
+ 
+-    lastDirectory() = QFileInfo(path).absolutePath();
++    // На Android path — content:// URI: теки в нього немає, запам'ятовувати нічого.
++    if (!FileImport::isContentUri(path))
++        lastDirectory() = QFileInfo(path).absolutePath();
+     photoPath_ = path;
+-    showPreview(path);
+     submitBtn_->setEnabled(true);
+     setStatus(QString(), false);
++    showPreview(path); // якщо файл не прочитався — сам покаже помилку й вимкне «Submit»
+ }
+ 
+ void PhotoDialog::showPreview(const QString& path)
+ {
++    // Читаємо байти через QFile (працює і з content://), а QImageReader — з пам'яті.
++    QString readError;
++    const QByteArray bytes = FileImport::readAll(path, FileImport::kMaxReadBytes, &readError);
++    if (bytes.isEmpty()) {
++        photoPath_.clear();
++        submitBtn_->setEnabled(false);
++        preview_->setPixmap(QPixmap());
++        preview_->setText(Loc::tr("photo.noPreview"));
++        setStatus(readError, true);
++        return;
++    }
++    QBuffer buffer;
++    buffer.setData(bytes);
++    buffer.open(QIODevice::ReadOnly);
++
+     // QImageReader декодує одразу в зменшений розмір і враховує поворот із EXIF.
+-    QImageReader reader(path);
++    QImageReader reader(&buffer);
+     reader.setAutoTransform(true);
+     QSize size = reader.size();
+     if (size.isValid()) {
+diff -ruN orig/gui/PlatformUi.h new/gui/PlatformUi.h
+--- orig/gui/PlatformUi.h	1970-01-01 00:00:00.000000000 +0000
++++ new/gui/PlatformUi.h	2026-11-22 14:41:11.608529158 +0000
+@@ -0,0 +1,43 @@
++#pragma once
++
++#include <QWidget>
++#include <QtGlobal>
++
++// Різниця між десктопом і Android в одному місці.
++namespace PlatformUi {
++
++constexpr bool isAndroid()
++{
++#ifdef Q_OS_ANDROID
++    return true;
++#else
++    return false;
++#endif
++}
++
++// Десктоп: фіксований «телефонний» розмір вікна.
++// Android: нічого не робимо — вікно розтягує платформа, а макет підлаштовується.
++inline void applyFixedSize(QWidget *w, int width, int height)
++{
++    if (!isAndroid())
++        w->setFixedSize(width, height);
++}
++
++inline void applyFixedWidth(QWidget *w, int width)
++{
++    if (!isAndroid())
++        w->setFixedWidth(width);
++}
++
++// Головне вікно: Android — повний екран (без рядка стану й панелі навігації),
++// десктоп — звичайний show().
++inline void showMainWindow(QWidget *w)
++{
++#ifdef Q_OS_ANDROID
++    w->showFullScreen();
++#else
++    w->show();
++#endif
++}
++
++} // namespace PlatformUi
+diff -ruN orig/gui/ProfileDialog.cpp new/gui/ProfileDialog.cpp
+--- orig/gui/ProfileDialog.cpp	2026-10-25 22:05:27.000000000 +0000
++++ new/gui/ProfileDialog.cpp	2026-11-22 14:41:11.613419571 +0000
+@@ -1,8 +1,10 @@
+ #include "ProfileDialog.h"
+ #include "AppSession.h"
+ #include "AvatarWidget.h"
++#include "FileImport.h"
+ #include "LanguageBox.h"
+ #include "Localization.h"
++#include "PlatformUi.h"
+ 
+ #include <QFileDialog>
+ #include <QFileInfo>
+@@ -46,7 +48,7 @@
+     const int availableHeight = QGuiApplication::primaryScreen()
+                                     ? QGuiApplication::primaryScreen()->availableGeometry().height()
+                                     : 860;
+-    setFixedSize(430, qMin(mode_ == Onboarding ? 900 : 720, availableHeight - 60));
++    PlatformUi::applyFixedSize(this, 430, qMin(mode_ == Onboarding ? 900 : 720, availableHeight - 60));
+ 
+     outer_ = new QVBoxLayout(this);
+     outer_->setContentsMargins(0, 0, 0, 0);
+@@ -237,7 +239,8 @@
+         this, Loc::tr("avatar.pick"), lastAvatarDirectory(), Loc::tr("avatar.filter"));
+     if (path.isEmpty())
+         return;
+-    lastAvatarDirectory() = QFileInfo(path).absolutePath();
++    if (!FileImport::isContentUri(path)) // на Android це content:// URI без теки
++        lastAvatarDirectory() = QFileInfo(path).absolutePath();
+ 
+     QString error;
+     const QImage image = Avatar::fromFile(path, &error);
+diff -ruN orig/gui/TutorialDialog.cpp new/gui/TutorialDialog.cpp
+--- orig/gui/TutorialDialog.cpp	2026-10-25 22:05:27.000000000 +0000
++++ new/gui/TutorialDialog.cpp	2026-11-22 14:41:42.380062536 +0000
+@@ -1,6 +1,7 @@
+ #include "TutorialDialog.h"
+ #include "AppSession.h"
+ #include "Localization.h"
++#include "PlatformUi.h"
+ #include "RoomUtils.h"
+ 
+ #include <QGuiApplication>
+@@ -83,7 +84,7 @@
+     const int availableHeight = QGuiApplication::primaryScreen()
+                                     ? QGuiApplication::primaryScreen()->availableGeometry().height()
+                                     : 860;
+-    setFixedSize(430, qMin(780, availableHeight - 60));
++    PlatformUi::applyFixedSize(this, 430, qMin(780, availableHeight - 60));
+ 
+     auto *root = new QVBoxLayout(this);
+     root->setContentsMargins(0, 10, 0, 22);
+diff -ruN orig/main.cpp new/main.cpp
+--- orig/main.cpp	2026-10-25 22:05:26.000000000 +0000
++++ new/main.cpp	2026-11-22 14:41:42.381170768 +0000
+@@ -1,5 +1,6 @@
+ #include "AppSession.h"
+ #include "MainWindow.h"
++#include "PlatformUi.h"
+ #include "ProfileDialog.h"
+ #include "TutorialDialog.h"
+ 
+@@ -18,9 +19,16 @@
+         qWarning("ChoreQuest: logo not found in resources. Re-run CMake and rebuild the project.");
+     app.setWindowIcon(appIcon);
+ 
++#ifndef Q_OS_ANDROID
++    // На Android лишаємо системний шрифт (Roboto): "Segoe UI" там немає.
+     QFont font(QStringLiteral("Segoe UI"));
+     font.setStyleStrategy(QFont::PreferAntialias);
+     app.setFont(font);
++#else
++    // Діалоги реєстрації/туторіалу йдуть до появи головного вікна: не виходимо, коли
++    // закрилося «останнє» вікно. Повертаємо стандартну поведінку після show() нижче.
++    app.setQuitOnLastWindowClosed(false);
++#endif
+ 
+     // AppSession сам завантажує збереження й застосовує тему (стилі з :/style.qss).
+     AppSession session;
+@@ -40,7 +48,10 @@
+     }
+ 
+     MainWindow window(&session);
+-    window.show();
++    PlatformUi::showMainWindow(&window); // Android: showFullScreen(), десктоп: show()
++#ifdef Q_OS_ANDROID
++    app.setQuitOnLastWindowClosed(true);
++#endif
+ 
+     // 3) Щоденна нагорода: після того, як головне вікно з'явилося.
+     QTimer::singleShot(450, &window, [&window] { window.showDailyRewardIfAvailable(); });
+diff -ruN orig/src/SaveManager.cpp new/src/SaveManager.cpp
+--- orig/src/SaveManager.cpp	2026-10-25 22:05:26.000000000 +0000
++++ new/src/SaveManager.cpp	2026-11-22 14:41:42.381413343 +0000
+@@ -668,9 +668,31 @@
+                        const StreakTracker& streak,
+                        const UserStats& stats,
+                        const Economy& economy) const {
++    // Android може вбити застосунок посеред запису: пишемо у тимчасовий файл і підміняємо
++    // ним основний, щоб збереження ніколи не лишалось напівзаписаним.
++    const std::string text = toJsonText(player, quests, streak, stats, economy);
++    const std::string tmpPath = path_ + ".tmp";
++    {
++        std::ofstream tmp(std::filesystem::u8path(tmpPath), std::ios::binary);
++        if (tmp) {
++            tmp << text;
++            tmp.flush();
++            if (tmp.good()) {
++                tmp.close();
++                std::error_code ec;
++                std::filesystem::rename(std::filesystem::u8path(tmpPath),
++                                        std::filesystem::u8path(path_), ec);
++                if (!ec) return true;
++            }
++        }
++    }
++    std::error_code ignored;
++    std::filesystem::remove(std::filesystem::u8path(tmpPath), ignored);
++
++    // Запасний варіант: прямий запис (як було раніше).
+     std::ofstream out(std::filesystem::u8path(path_), std::ios::binary);
+     if (!out) return false;
+-    out << toJsonText(player, quests, streak, stats, economy);
++    out << text;
+     out.flush();
+     return out.good();
+ }

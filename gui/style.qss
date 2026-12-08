@@ -1,0 +1,493 @@
+/* Шаблон стилів. Слова зі знаком "@" підставляє ThemeManager (світла/темна палітра,
+   фонові теми з магазину). Не пиши тут жорсткі кольори — додай токен у ThemeManager. */
+
+QWidget#appRoot, QWidget#page, QWidget#pageInner, QStackedWidget#stack,
+QDialog#photoDialog, QDialog#profileDialog, QDialog#confirmDialog, QDialog#tutorialDialog {
+    background: @bgFill;
+    color: @text;
+    font-family: "Segoe UI", "Nunito", sans-serif;
+}
+
+QLabel { background: transparent; color: @text; }
+
+QFrame#profileHeader {
+    background: @card;
+    border: none;
+    border-radius: 24px;
+}
+
+QLabel#avatar {
+    background: @orangeSoft;
+    border-radius: 28px;
+    font-size: 26px;
+}
+
+QLabel#greeting {
+    font-size: 12px;
+    font-weight: 600;
+    color: @muted;
+}
+
+QLabel#profileName {
+    font-size: 22px;
+    font-weight: 800;
+    color: @textStrong;
+}
+
+QLabel#levelCaption {
+    font-size: 13px;
+    font-weight: 800;
+    color: @primary;
+}
+
+QLabel#xpCaption {
+    font-size: 12px;
+    font-weight: 600;
+    color: @muted;
+}
+
+QProgressBar#xpBar {
+    background: @track;
+    border: none;
+    border-radius: 6px;
+}
+QProgressBar#xpBar::chunk {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 @accent, stop:1 @primary);
+    border-radius: 6px;
+}
+
+QLabel#coinPill {
+    background: @orangeSoft;
+    color: @orangeText;
+    border-radius: 14px;
+    padding: 6px 10px;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+QFrame#streakPill {
+    background: @orangeSoft;
+    border-radius: 14px;
+}
+QLabel#streakText {
+    color: @orangeText;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+QLabel#homeTitle {
+    font-size: 24px;
+    font-weight: 800;
+    color: @textStrong;
+}
+
+QLabel#sectionTitle {
+    font-size: 18px;
+    font-weight: 800;
+    color: @textStrong;
+    margin-top: 4px;
+}
+
+QFrame#roomKitchen, QFrame#roomBedroom, QFrame#roomBath, QFrame#roomLaundry,
+QFrame#roomLiving, QFrame#roomYard {
+    border: none;
+    border-radius: 22px;
+}
+
+QFrame#roomKitchen { background: @roomKitchen; }
+QFrame#roomBedroom { background: @roomBedroom; }
+QFrame#roomBath { background: @roomBath; }
+QFrame#roomLaundry { background: @roomLaundry; }
+QFrame#roomLiving { background: @roomLiving; }
+QFrame#roomYard { background: @roomYard; }
+
+QLabel#roomIcon { font-size: 28px; }
+QLabel#roomTitle {
+    font-size: 16px;
+    font-weight: 800;
+    color: @textStrong;
+}
+QLabel#roomCount {
+    font-size: 12px;
+    font-weight: 600;
+    color: @muted;
+}
+
+QFrame#questCard {
+    background: @card;
+    border: none;
+    border-radius: 18px;
+}
+
+QLabel#questIcon {
+    background: @cardAlt;
+    border-radius: 12px;
+    font-size: 20px;
+}
+
+QLabel#questTitle {
+    font-size: 15px;
+    font-weight: 700;
+    color: @text;
+}
+
+QLabel#questTitleDone {
+    font-size: 15px;
+    font-weight: 700;
+    color: @mutedSoft;
+}
+
+QLabel#questMeta {
+    font-size: 12px;
+    color: @muted;
+}
+
+QLabel#xpChip {
+    color: @orangeText;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+QPushButton#doneBtn, QPushButton#buyBtn {
+    background: @orange;
+    color: white;
+    border: none;
+    border-bottom: 3px solid @orangeDark;
+    border-radius: 14px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 800;
+}
+QPushButton#doneBtn:hover, QPushButton#buyBtn:hover { background: @orangeHover; }
+QPushButton#doneBtn:pressed, QPushButton#buyBtn:pressed {
+    border-bottom: 1px solid @orangeDark;
+    margin-top: 2px;
+}
+QPushButton#doneBtn:disabled, QPushButton#buyBtn:disabled {
+    background: @disabledBg;
+    color: @mutedSoft;
+    border-bottom: 3px solid @disabledBorder;
+}
+
+QLabel#doneCircle {
+    background: @success;
+    color: white;
+    border-radius: 14px;
+    font-weight: 800;
+    font-size: 14px;
+}
+
+QWidget#bottomNav {
+    background: @navBg;
+    border-top: 1px solid @navBorder;
+}
+
+QPushButton#navBtn {
+    background: transparent;
+    color: @mutedSoft;
+    border: none;
+    border-radius: 14px;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 4px 1px;
+}
+QPushButton#navBtn:checked {
+    background: @primarySoft;
+    color: @primary;
+}
+
+QFrame#rewardCard, QFrame#statCard, QFrame#profileHero {
+    background: @card;
+    border-radius: 18px;
+    padding: 4px;
+}
+QFrame#rewardCardLocked {
+    background: @cardLocked;
+    border-radius: 18px;
+}
+
+QLabel#profileFace { font-size: 42px; }
+QLabel#statValue {
+    font-size: 22px;
+    font-weight: 800;
+    color: @primary;
+}
+
+QScrollArea { background: transparent; border: none; }
+QScrollBar:vertical {
+    background: transparent;
+    width: 6px;
+    margin: 4px;
+}
+QScrollBar::handle:vertical {
+    background: @border;
+    border-radius: 3px;
+}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+
+/* ---- Кімната: сторінка зі списком квестів ---- */
+QPushButton#backBtn {
+    background: transparent;
+    color: @primary;
+    border: none;
+    padding: 6px 4px;
+    font-size: 14px;
+    font-weight: 800;
+    text-align: left;
+}
+QPushButton#backBtn:hover { color: @primaryDark; }
+
+QLabel#roomHeroIcon { font-size: 40px; }
+QLabel#roomHeroTitle {
+    font-size: 24px;
+    font-weight: 800;
+    color: @textStrong;
+}
+
+/* ---- Діалог підтвердження фото ---- */
+QLabel#photoPreview {
+    background: @card;
+    border: 2px dashed @border;
+    border-radius: 16px;
+    color: @muted;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+QLabel#photoStatus {
+    font-size: 12px;
+    font-weight: 600;
+    color: @muted;
+}
+QLabel#photoStatus[error="true"] { color: @danger; }
+
+QPushButton#secondaryBtn, QPushButton#cancelBtn {
+    background: @card;
+    color: @primary;
+    border: none;
+    border-bottom: 3px solid @border;
+    border-radius: 14px;
+    padding: 8px 14px;
+    font-size: 12px;
+    font-weight: 800;
+}
+QPushButton#secondaryBtn:hover, QPushButton#cancelBtn:hover { background: @cardAlt; }
+QPushButton#secondaryBtn:disabled, QPushButton#cancelBtn:disabled { color: @mutedSoft; }
+
+/* ---- Реєстрація / редагування профілю ---- */
+QLabel#welcomeTitle {
+    font-size: 26px;
+    font-weight: 800;
+    color: @textStrong;
+}
+QLabel#welcomeText {
+    font-size: 13px;
+    font-weight: 600;
+    color: @muted;
+}
+QLabel#formLabel {
+    font-size: 12px;
+    font-weight: 800;
+    color: @primary;
+    margin-top: 4px;
+}
+
+QLineEdit:focus { border: 2px solid @primary; }
+
+/* ---- Перемикачі (тема, звук, Shop/Inventory) ---- */
+QPushButton#segBtn {
+    background: @card;
+    color: @muted;
+    border: 2px solid @border;
+    border-radius: 14px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 800;
+}
+QPushButton#segBtn:hover { background: @cardAlt; }
+QPushButton#segBtn:checked {
+    background: @primary;
+    color: white;
+    border: 2px solid @primary;
+}
+
+/* ---- Магазин та інвентар ---- */
+QLabel#walletPill {
+    background: @orangeSoft;
+    color: @orangeText;
+    border-radius: 16px;
+    padding: 8px 14px;
+    font-size: 16px;
+    font-weight: 800;
+}
+QLabel#categoryTitle {
+    font-size: 16px;
+    font-weight: 800;
+    color: @textStrong;
+    margin-top: 8px;
+}
+QFrame#shopItem {
+    background: @card;
+    border-radius: 18px;
+}
+QLabel#itemName {
+    font-size: 14px;
+    font-weight: 800;
+    color: @text;
+}
+QLabel#itemPrice {
+    font-size: 12px;
+    font-weight: 800;
+    color: @orangeText;
+}
+QLabel#itemState {
+    font-size: 12px;
+    font-weight: 800;
+    color: @muted;
+}
+QLabel#itemState[state="equipped"] { color: @success; }
+QLabel#itemState[state="owned"] { color: @primary; }
+QLabel#itemPreview {
+    background: @cardAlt;
+    border-radius: 14px;
+    font-size: 26px;
+}
+
+/* ---- Підтвердження покупки ---- */
+QLabel#confirmQuestion {
+    font-size: 14px;
+    font-weight: 700;
+    color: @text;
+}
+QLabel#confirmName {
+    font-size: 20px;
+    font-weight: 800;
+    color: @textStrong;
+}
+QLabel#confirmPrice {
+    font-size: 18px;
+    font-weight: 800;
+    color: @orangeText;
+}
+QLabel#confirmBalance {
+    font-size: 13px;
+    font-weight: 700;
+    color: @muted;
+}
+QLabel#confirmWarning {
+    font-size: 12px;
+    font-weight: 800;
+    color: @danger;
+}
+
+/* ---- Святкування (квест, рівень, покупка, щоденна нагорода) ---- */
+QFrame#celebrationCard {
+    background: @card;
+    border: 3px solid @accent;
+    border-radius: 28px;
+}
+QLabel#celebIcon { font-size: 58px; }
+QLabel#celebHeadline {
+    font-size: 22px;
+    font-weight: 900;
+    color: @orange;
+}
+QLabel#celebSub {
+    font-size: 15px;
+    font-weight: 700;
+    color: @text;
+}
+QLabel#celebXp {
+    font-size: 34px;
+    font-weight: 900;
+    color: @primary;
+}
+QLabel#celebCoins {
+    font-size: 20px;
+    font-weight: 800;
+    color: @orangeText;
+}
+QLabel#celebLine {
+    font-size: 12px;
+    font-weight: 600;
+    color: @muted;
+}
+QLabel#celebStreak {
+    font-size: 15px;
+    font-weight: 800;
+    color: @orangeText;
+}
+
+/* ---- Туторіал ---- */
+QLabel#tutorialTitle {
+    font-size: 26px;
+    font-weight: 800;
+    color: @textStrong;
+}
+QLabel#tutorialBody {
+    font-size: 15px;
+    font-weight: 600;
+    color: @text;
+}
+QLabel#tutorialIcon { font-size: 80px; }
+QLabel#dot { font-size: 14px; color: @mutedSoft; }
+QLabel#dot[active="true"] { color: @orange; }
+
+/* ---- Власний квест, мова, нагороди за рівні ---- */
+QPushButton#createQuestBtn {
+    background: @card;
+    color: @primary;
+    border: 2px dashed @primary;
+    border-radius: 16px;
+    padding: 10px 14px;
+    font-size: 14px;
+    font-weight: 800;
+}
+QPushButton#createQuestBtn:hover { background: @primarySoft; }
+
+QLineEdit, QPlainTextEdit {
+    background: @card;
+    color: @text;
+    border: 2px solid @border;
+    border-radius: 12px;
+    padding: 8px 12px;
+    font-size: 14px;
+    font-weight: 600;
+    selection-background-color: @primary;
+    selection-color: white;
+}
+QPlainTextEdit:focus { border: 2px solid @primary; }
+
+QComboBox {
+    background: @card;
+    color: @text;
+    border: 2px solid @border;
+    border-radius: 12px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    min-height: 22px;
+}
+QComboBox:hover { border: 2px solid @primary; }
+QComboBox::drop-down { border: none; width: 26px; }
+QComboBox QAbstractItemView {
+    background: @card;
+    color: @text;
+    border: 2px solid @border;
+    selection-background-color: @primary;
+    selection-color: white;
+    outline: none;
+    padding: 4px;
+}
+
+QFrame#rewardCardLegend {
+    background: @card;
+    border: 3px solid @orange;
+    border-radius: 18px;
+    padding: 4px;
+}
+QLabel#milestoneBadge {
+    font-size: 11px;
+    font-weight: 900;
+    color: @orangeText;
+}
